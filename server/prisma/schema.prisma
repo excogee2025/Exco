@@ -1,0 +1,112 @@
+// Prisma schema for Data Bundle Hub
+// NOTE: SQLite does not support native enums, so status/role/category are
+// stored as validated strings (see src/lib/constants.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         String   @default("USER") // USER | ADMIN
+  walletBalance Float   @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders       Order[]
+  transactions Transaction[]
+}
+
+model Network {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  code      String?  // short code e.g. MTN
+  color     String   @default("#2563eb")
+  logoText  String?  // initials shown in UI
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bundles   Bundle[]
+}
+
+model Bundle {
+  id           String   @id @default(cuid())
+  networkId    String
+  network      Network  @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  name         String
+  category     String   @default("DAILY") // DAILY | WEEKLY | MONTHLY | UNLIMITED | SOCIAL
+  dataAmountMb Int      // size in MB (0 = unlimited)
+  validityDays Int
+  price        Float
+  description  String?
+  isPopular    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orderItems   OrderItem[]
+
+  @@index([networkId])
+}
+
+model Order {
+  id            String   @id @default(cuid())
+  reference     String   @unique
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipientPhone String
+  status        String   @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED
+  totalAmount   Float
+  paymentMethod String   @default("WALLET") // WALLET | CARD | MOMO
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         OrderItem[]
+  transaction   Transaction?
+
+  @@index([userId])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bundleId    String
+  bundle      Bundle  @relation(fields: [bundleId], references: [id])
+  bundleName  String  // snapshot
+  networkName String  // snapshot
+  price       Float   // snapshot of unit price
+  quantity    Int     @default(1)
+
+  @@index([orderId])
+}
+
+model Transaction {
+  id           String   @id @default(cuid())
+  reference    String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String   // TOPUP | PURCHASE | REFUND
+  amount       Float
+  status       String   @default("SUCCESS") // SUCCESS | PENDING | FAILED
+  method       String   @default("WALLET")  // WALLET | CARD | MOMO
+  description  String?
+  balanceAfter Float    @default(0)
+  orderId      String?  @unique
+  order        Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}

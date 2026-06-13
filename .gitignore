@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+**/node_modules/
+
+# build output
+dist/
+**/dist/
+client/dist/
+server/dist/
+
+# env
+.env
+**/.env
+!**/.env.example
+
+# database
+*.db
+*.db-journal
+server/prisma/*.db
+server/prisma/dev.db
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / os
+.DS_Store
+.vscode/
+.idea/
